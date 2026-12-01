@@ -1,0 +1,20 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Trained model binaries
+*.joblib
+*.pkl
+
+# Environment & OS
+.env
+.DS_Store
+Thumbs.db

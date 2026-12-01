@@ -1,0 +1,264 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{multirow}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Evaluating the Stability of SHAP Explanations Across Machine Learning Models for Music-Streaming Customer Churn Prediction}
+
+\author{
+    \IEEEauthorblockN{Bhumi Wadhwani\IEEEauthorrefmark{1}, Ayushi Ralhan\IEEEauthorrefmark{2}}
+    \IEEEauthorblockA{Department of Computer Science \& Engineering, Faculty of Engineering\\
+    Medi-Caps University, Indore, Madhya Pradesh, India\\
+    Email: \IEEEauthorrefmark{1}EN23CS301265, \IEEEauthorrefmark{2}EN23CS301251}
+    \and
+    \IEEEauthorblockN{Ajaj Khan, Margi Chhabra, Tithirupa Tapaswini}
+    \IEEEauthorblockA{Department of Computer Science \& Engineering\\
+    Medi-Caps University, Indore, Madhya Pradesh, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Customer churn prediction is vital for subscriber retention in the digital streaming economy. While Explainable Artificial Intelligence (XAI) frameworks, especially SHAP (SHapley Additive exPlanations), are extensively deployed to interpret complex ensemble classifiers, standard practice routinely assumes that an explanation extracted from a single accurate model represents an algorithm-agnostic ground truth. However, distinct model architectures can achieve comparable classification performance while relying on fundamentally different internal decision mechanisms (the Rashomon effect). This paper presents a rigorous empirical investigation into the cross-model stability of Tree-SHAP explanations using the large-scale Kaggle WSDM KKBOX Churn Prediction Challenge dataset. To ensure empirical validity, we institute strict temporal cutoff controls ($T_{\text{early}} = \text{2017-01-31}$ and $T_{\text{late}} = \text{2017-02-28}$) with a 60-day historical lookback window, entirely eliminating look-ahead target leakage. We train and tune three distinct tree ensembles---Random Forest, XGBoost, and CatBoost---incorporating validation-based F1 threshold optimization. On the strictly isolated out-of-time test cohort ($N = 25,000$), the models achieve robust predictive performance (ROC-AUC: 0.7784--0.7984; PR-AUC: 0.3217--0.3587; Accuracy: 87.38\%--89.96\%) with a high three-model prediction consensus rate of 93.58\%. We evaluate explanation stability at both global cohort and localized per-customer levels. Globally, gradient-boosted trees exhibit high concordance (XGBoost vs. CatBoost: Spearman rank correlation $\rho = 0.9601$; Top-5 Jaccard similarity = 1.0000 with 5/5 identical features), whereas bagging-based Random Forest demonstrates substantial attribution divergence (Top-5 Jaccard = 0.4286 with only 3/5 overlap). Locally across a 100-customer stratified cohort, XGBoost and CatBoost maintain high per-customer SHAP vector correlation ($r = 0.9417$) and sign agreement (83.56\%), while Random Forest exhibits weaker concordance ($r = 0.7913$). Notably, in cases of model prediction disagreement, directional vector correlation remains remarkably strong ($r = 0.9704$ for XGBoost vs. CatBoost), indicating that threshold boundary shifts rather than inverted feature physics drive prediction differences. Finally, we map SHAP churn attributions to four actionable retention policies (renewal support, plan/price communication, engagement campaigns, and general review). While overall multi-model policy concordance is 74.0\% (94.0\% between XGBoost and CatBoost), Random Forest disproportionately prescribes pricing adjustments (38.0\%) compared to gradient boosters (27.0\%--28.0\%), which favor expiration support (55.0\%--57.0\%). These findings confirm that Tree-SHAP explanations reflect model-internal associative mechanisms rather than causal customer churn drivers, underscoring the necessity of multi-model explanation audits before deploying operational XAI retention interventions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Customer churn prediction, Explainable AI (XAI), SHapley Additive exPlanations (SHAP), TreeExplainer, explanation stability, Rashomon effect, retention decision concordance, KKBOX dataset, temporal data leakage.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Customer churn---the rate at which subscribers discontinue paid services---represents a primary determinant of long-term commercial viability in subscription businesses~\cite{lundberg2017unified}. In streaming music services such as Spotify, Apple Music, and KKBOX, subscriber acquisition costs substantially exceed the capital required to retain existing subscribers. Consequently, deploying predictive machine learning (ML) models to identify churn risks before service lapse is standard industrial practice~\cite{gregory2018wsdm, joy2024bigdata}.
+
+While predictive accuracy is necessary, modern operations require transparent, actionable interpretability. Enterprise retention teams and regulatory bodies demand robust justifications for automated interventions~\cite{krishna2024disagreement}. To bridge this gap, Explainable Artificial Intelligence (XAI) frameworks have gained prominence. In particular, SHAP (SHapley Additive exPlanations)~\cite{lundberg2017unified}, grounded in cooperative game theory, has become the de facto standard, particularly with the TreeExplainer algorithm~\cite{lundberg2020nature}.
+
+In standard industrial workflows, practitioners train an ensemble model, verify validation accuracy, compute SHAP attributions, and interpret top-ranking features as commercial churn drivers. This paradigm assumes that explanations derived from an accurate model represent algorithm-agnostic ground truth~\cite{krishna2024disagreement}. However, Breiman's Rashomon effect~\cite{breiman2001two} demonstrates that distinct models can achieve near-identical predictive accuracy while relying on conflicting combinations of internal features. If different algorithms explain the churn risk of the same subscriber using conflicting attributions, which explanation should guide commercial retention budgets?
+
+This research addresses this vulnerability through an empirical, multi-tiered stability evaluation system. We evaluate whether SHAP explanations are stable across model families, subscriber subgroups, and operational decision mappings. Specifically, our paper delivers five core contributions:
+\begin{enumerate}
+    \item \textbf{Strict Temporal Leakage Elimination:} Formulating a leakage-safe temporal pipeline on the KKBOX dataset~\cite{kkbox2018challenge} with non-overlapping cutoffs ($T_{\text{early}} = \text{2017-01-31}$, $T_{\text{late}} = \text{2017-02-28}$) and a 60-day lookback window across 25,000 customers.
+    \item \textbf{Out-of-Time Ensemble Benchmarking:} Training and evaluating Random Forest~\cite{breiman2001rf}, XGBoost~\cite{chen2016xgboost}, and CatBoost~\cite{prokhorenkova2018catboost} under validation-based F1 threshold optimization.
+    \item \textbf{Global Explanation Stability Auditing:} Quantifying macro concordance via Spearman rank correlation ($\rho$) and Top-$K$ Jaccard similarities ($K \in \{5, 10, 15\}$).
+    \item \textbf{Local Per-Customer Consistency:} Evaluating per-customer attribution vector correlations and sign agreements across stratified behavioral subgroups.
+    \item \textbf{Operational Retention Concordance:} Establishing a rule-based retention engine translating attributions into commercial policies to evaluate downstream business impacts.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{Churn Prediction in Streaming Platforms}
+Customer churn modeling has evolved from statistical survival analysis to gradient-boosted ensembles and deep learning. In the WSDM KKBOX Challenge~\cite{kkbox2018challenge}, Gregory~\cite{gregory2018wsdm} secured first place using XGBoost, emphasizing that temporal feature engineering over transaction and listening logs is decisive. Joy et al.~\cite{joy2024bigdata} proposed a hybrid deep learning and ensemble framework on streaming data with post-hoc XAI. Peng et al.~\cite{peng2023research} investigated interpretability in customer attrition, while Oprea and B\^ara~\cite{oprea2025customer} explored counterfactual XAI explanations for churn mitigation.
+
+\subsection{Game-Theoretic Interpretability and Tree-SHAP}
+Lundberg and Lee~\cite{lundberg2017unified} proposed SHAP as a unified framework satisfying Local Accuracy, Missingness, and Consistency. Lundberg et al.~\cite{lundberg2020nature} developed TreeExplainer, reducing exact Shapley complexity from exponential to polynomial time $O(TLD^2)$, enabling widespread industrial adoption~\cite{parmaksiz2024feature}.
+
+\subsection{The Disagreement Problem in XAI}
+Krishna et al.~\cite{krishna2024disagreement} formalized the disagreement problem, proving that different explanation algorithms routinely disagree on the same prediction. Kumar et al.~\cite{kumar2020problems} highlighted mathematical issues when applying Shapley values to correlated features. However, prior work focused on comparing different explainers on a single model. Our work audits the stability of Tree-SHAP across different ensemble architectures under strict temporal leakage controls.
+
+\section{Problem Formulation}
+Let $U$ denote subscription customers. For customer $u \in U$ and cutoff $T_{\text{cutoff}}$, historical interactions are observed in $[T_{\text{cutoff}} - W, T_{\text{cutoff}}]$ with $W = 60$ days. The target $Y_u \in \{0, 1\}$ represents churn status within a 30-day grace period. The classifier $f_m: \mathbb{R}^M \rightarrow [0, 1]$ maps feature vector $x_u$ to predicted churn probability $p_u = f_m(x_u)$.
+
+\subsection{Shapley Values and Local Additivity}
+The contribution $\phi_j(x)$ of feature $j$ over expectation $\mathbb{E}[f(x)]$ is defined as:
+\begin{equation}
+\phi_j(x) = \sum_{S \subseteq F \setminus \{j\}} \frac{|S|!(|F| - |S| - 1)!}{|F|!} [f_x(S \cup \{j\}) - f_x(S)]
+\end{equation}
+Tree-SHAP guarantees local additivity: $f(x) = \phi_0 + \sum_{j=1}^M \phi_j(x)$, where $\phi_0 = \mathbb{E}[f(x)]$. Global importance $I_j$ is the mean absolute SHAP value:
+\begin{equation}
+I_j = \frac{1}{N} \sum_{i=1}^N |\phi_{i,j}|
+\end{equation}
+
+\subsection{Stability Metrics}
+\textbf{Top-$K$ Jaccard Similarity:} For top-$K$ feature sets $S_A^K$ and $S_B^K$:
+\begin{equation}
+J(S_A^K, S_B^K) = \frac{|S_A^K \cap S_B^K|}{|S_A^K \cup S_B^K|} \in [0, 1]
+\end{equation}
+
+\textbf{Spearman Rank Correlation ($\rho$):} Between complete feature rankings $R_A$ and $R_B$:
+\begin{equation}
+\rho = 1 - \frac{6 \sum_{j=1}^M d_j^2}{M(M^2 - 1)}
+\end{equation}
+
+\textbf{Local Vector Correlation and Sign Agreement:} Pearson correlation $r_u = \text{corr}(\phi_u^{(A)}, \phi_u^{(B)})$ and sign agreement:
+\begin{equation}
+A_{\text{sign}}(u) = \frac{1}{M} \sum_{j=1}^M \mathbb{I}(\text{sgn}(\phi_{u,j}^{(A)}) = \text{sgn}(\phi_{u,j}^{(B)}))
+\end{equation}
+
+\section{KKBOX Dataset and Leakage Prevention}
+The evaluation utilizes the Kaggle WSDM KKBOX Churn Prediction Challenge dataset~\cite{kkbox2018challenge}, comprising five relational tables across 2.8 million users, 21.5 million transactions, and 400 million daily listening logs.
+
+\begin{table}[htbp]
+\caption{Temporal Dataset Cohort Partitioning and Coverage Audit}
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Cohort Partition} & \textbf{Cutoff Date} & \textbf{Customers} & \textbf{Churn Rate} & \textbf{Tx Cov.} & \textbf{Log Cov.} & \textbf{Demog Cov.} \\
+\midrule
+Development Cohort & 2017-01-31 & 24,388 & 6.48\% & 88.62\% & 51.23\% & 88.59\% \\
+Out-of-Time Test & 2017-02-28 & 25,000 & 8.88\% & 89.24\% & 50.62\% & 88.82\% \\
+\bottomrule
+\end{tabular}
+\label{tab:cohort}
+\end{table}
+
+To prevent target leakage, records occurring after $T_{\text{cutoff}}$ are strictly masked. We extract 88 engineered features: (1) Subscription dynamics (auto-renew rate, transaction frequency, spend, days to expiry); (2) Listening engagement (active days, total playback duration, skip and completion ratios); and (3) Demographics (age cleaned to $[10, 100]$, tenure, one-hot encoded cities and payment methods). Imputation statistics are computed strictly on the training split.
+
+\section{Experimental Methodology}
+We examine three diverse tree ensemble architectures with class-weighting to counter 1:10 imbalance:
+\begin{itemize}
+    \item \textbf{Random Forest:} 100 trees, max depth 10, min samples leaf 5, class weight `balanced\_subsample'.
+    \item \textbf{XGBoost:} 200 estimators, max depth 4, learning rate 0.05, subsample 0.8, colsample 0.8, scale\_pos\_weight 10.5.
+    \item \textbf{CatBoost:} 250 iterations, depth 5, learning rate 0.05, auto\_class\_weights `Balanced'.
+\end{itemize}
+
+Optimal F1 classification thresholds are identified on validation data ($t^* = 0.56$ for RF, $0.77$ for XGBoost, $0.78$ for CatBoost) and evaluated on the isolated out-of-time test cohort ($N = 25,000$). For localized analysis, a stratified cohort of $N = 100$ users is audited across agreement, disagreement, churner, and non-churner subgroups.
+
+Dominant positive churn drivers are mapped to four operational retention policies:
+\begin{itemize}
+    \item \textbf{renewal\_support:} Auto-renewal lapse, expiration proximity.
+    \item \textbf{plan\_or\_price\_communication:} Price friction, payment channel issues.
+    \item \textbf{engagement\_campaign:} Declining listening, high skip ratio.
+    \item \textbf{general\_review:} Demographic, tenure, or account channels.
+\end{itemize}
+
+\section{Experimental Results}
+\subsection{Predictive Classification Performance}
+Table~\ref{tab:metrics} details out-of-time test set performance ($N = 25,000$). XGBoost achieves the highest accuracy (89.96\%), precision (0.4267), and ROC-AUC (0.7984). CatBoost yields comparable results (accuracy 89.86\%, ROC-AUC 0.7974). Random Forest provides higher recall (0.5128) and F1-score (0.4193). All three models exhibit a three-way prediction consensus rate of 93.58\%.
+
+\begin{table}[htbp]
+\caption{Out-of-Time Test Set Predictive Performance ($N = 25,000$)}
+\centering
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{ROC} & \textbf{PR} & \textbf{Loss} & \textbf{Thresh.} \\
+\midrule
+Random Forest & 87.38\% & 0.3546 & 0.5128 & 0.4193 & 0.7784 & 0.3217 & 0.4334 & 0.56 \\
+XGBoost       & 89.96\% & 0.4267 & 0.3787 & 0.4012 & 0.7984 & 0.3587 & 0.4481 & 0.77 \\
+CatBoost      & 89.86\% & 0.4195 & 0.3670 & 0.3915 & 0.7974 & 0.3586 & 0.4656 & 0.78 \\
+\bottomrule
+\end{tabular}
+\label{tab:metrics}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Confusion Matrix Distribution on Out-of-Time Test Set}
+\centering
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{TN} & \textbf{FP} & \textbf{FN} & \textbf{TP} & \textbf{Specificity} \\
+\midrule
+Random Forest & 20,706 & 2,073 & 1,082 & 1,139 & 90.90\% \\
+XGBoost       & 21,649 & 1,130 & 1,380 & 841   & 95.04\% \\
+CatBoost      & 21,651 & 1,128 & 1,406 & 815   & 95.05\% \\
+\bottomrule
+\end{tabular}
+\label{tab:cm}
+\end{table}
+
+\subsection{Global Feature Importance and Explanation Stability}
+Table~\ref{tab:top_features} presents the top ten features ranked by global mean absolute SHAP values. All models agree that \texttt{last\_is\_auto\_renew} is the dominant negative churn driver. However, Random Forest distributes credit across payment channels and pricing metrics, whereas XGBoost and CatBoost allocate weight to temporal recency (\texttt{tx\_days\_since\_last}) and expiration proximity (\texttt{tx\_days\_until\_expiry}).
+
+\begin{table}[htbp]
+\caption{Top 10 Churn Drivers Ranked by Global Mean |SHAP| Attribution}
+\centering
+\begin{tabular}{clll}
+\toprule
+\textbf{Rank} & \textbf{Random Forest} & \textbf{XGBoost} & \textbf{CatBoost} \\
+\midrule
+1 & last\_is\_auto\_renew & last\_is\_auto\_renew & last\_is\_auto\_renew \\
+2 & tx\_auto\_renew\_rate & payment\_id\_Unknown & payment\_id\_Unknown \\
+3 & payment\_id\_Unknown & tx\_days\_since\_last & tx\_days\_since\_last \\
+4 & registered\_via\_7.0 & registered\_via\_7.0 & tx\_days\_until\_expiry \\
+5 & payment\_id\_41.0 & tx\_days\_until\_expiry & registered\_via\_7.0 \\
+6 & tx\_days\_since\_last & last\_amount\_paid & tx\_auto\_renew\_rate \\
+7 & tx\_mean\_list\_price & tx\_auto\_renew\_rate & log\_days\_since\_last \\
+8 & tx\_mean\_paid & log\_skip\_ratio & tx\_total\_paid \\
+9 & payment\_id\_38.0 & tenure\_days & bd (Age) \\
+10 & tx\_count & log\_total\_songs & log\_skip\_ratio \\
+\bottomrule
+\end{tabular}
+\label{tab:top_features}
+\end{table}
+
+Table~\ref{tab:stability} displays pairwise global stability. XGBoost and CatBoost demonstrate near-perfect concordance (Spearman $\rho = 0.9601$, Top-5 Jaccard = 1.0000 with 5/5 identical features). Random Forest exhibits significant divergence (Top-5 Jaccard = 0.4286 with 3/5 overlap against both gradient boosters).
+
+\begin{table}[htbp]
+\caption{Global Explanation Stability Metrics Across Model Pairs}
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model Pair} & \textbf{$\rho$} & \textbf{Jacc. Top-5} & \textbf{O/L 5} & \textbf{Jacc. Top-10} & \textbf{O/L 10} & \textbf{Jacc. Top-15} \\
+\midrule
+XGB vs. CAT & 0.9601 & 1.0000 & 5/5 & 0.5385 & 7/10 & 0.7647 \\
+RF vs. CAT  & 0.9327 & 0.4286 & 3/5 & 0.3333 & 5/10 & 0.5789 \\
+RF vs. XGB  & 0.9282 & 0.4286 & 3/5 & 0.3333 & 5/10 & 0.4286 \\
+\bottomrule
+\end{tabular}
+\label{tab:stability}
+\end{table}
+
+\subsection{Local Per-Customer Explanation Stability}
+Table~\ref{tab:local} summarizes local consistency across the stratified 100-customer cohort. XGBoost and CatBoost maintain high per-customer vector correlation ($r = 0.9417$) and sign agreement ($83.56\%$). In cases of Model Disagreement ($n=20$), vector correlation rises to $r = 0.9704$, proving that prediction disagreement stems from margin shifts near classification thresholds rather than conflicting behavioral attributions.
+
+\begin{table}[htbp]
+\caption{Local Per-Customer Explanation Stability Across Subgroups ($N = 100$)}
+\centering
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Subgroup} & \textbf{$n$} & \textbf{RF-XGB ($r$)} & \textbf{RF-XGB Sign} & \textbf{XGB-CAT ($r$)} & \textbf{XGB-CAT Sign} \\
+\midrule
+Overall Cohort       & 100 & 0.7913 & 83.53\% & 0.9417 & 83.56\% \\
+Model Agreement      & 80  & 0.7752 & 82.90\% & 0.9345 & 83.15\% \\
+Model Disagreement   & 20  & 0.8559 & 86.04\% & 0.9704 & 85.23\% \\
+Actual Churners      & 45  & 0.7981 & 84.60\% & 0.9375 & 84.22\% \\
+Actual Non-Churners  & 55  & 0.7858 & 82.66\% & 0.9450 & 83.03\% \\
+\bottomrule
+\end{tabular}
+\label{tab:local}
+\end{table}
+
+\section{Actionable Retention Concordance}
+Table~\ref{tab:retention} details operational retention concordance. Overall three-model policy concordance is 74.0\% (94.0\% between XGBoost and CatBoost). Random Forest prescribes pricing interventions for 38.0\% of users, whereas gradient boosters allocate 55.0\%--57.0\% of subscribers to renewal support and only 27.0\%--28.0\% to pricing actions. Uncritical reliance on Random Forest would unnecessarily sacrifice revenue via unwarranted price discounts.
+
+\begin{table}[htbp]
+\caption{Operational Retention Action Distribution and Concordance}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Retention Action} & \textbf{Random Forest} & \textbf{XGBoost} & \textbf{CatBoost} & \textbf{Concordance} \\
+\midrule
+renewal\_support          & 36.0\% & 55.0\% & 57.0\% & \multirow{4}{*}{\shortstack{All 3 Models: 74\%\\XGB vs CAT: 94\%\\RF vs XGB: 76\%}} \\
+plan\_or\_price\_comm.    & 38.0\% & 27.0\% & 28.0\% & \\
+general\_review           & 18.0\% & 16.0\% & 14.0\% & \\
+engagement\_campaign      & 8.0\%  & 2.0\%  & 1.0\%  & \\
+\bottomrule
+\end{tabular}
+\label{tab:retention}
+\end{table}
+
+\section{Discussion and Limitations}
+\subsection{The Rashomon Effect and Correlated Feature Splitting}
+Our findings empirically demonstrate Breiman's Rashomon effect~\cite{breiman2001two} in XAI. Random Forest splits credit among collinear features due to random feature subsampling, while gradient boosters greedily assign credit to primary features during early boosting stages. Thus, high predictive accuracy does not imply explanation stability. Furthermore, SHAP attributions reflect internal model mechanics rather than causal customer behavior~\cite{kumar2020problems}.
+
+\subsection{Limitations}
+This study is bounded by: (1) evaluation on a single commercial dataset (KKBOX 2017); (2) focus on tree ensembles; (3) 100-customer stratified cohort for localized TreeExplainer sampling; and (4) heuristic rather than randomized trial-validated retention rules.
+
+\section{Conclusion}
+This study evaluated the stability of SHAP explanations across machine learning models for music-streaming churn prediction. Under strict temporal leakage controls, while tree ensembles achieve comparable predictive accuracy (ROC-AUC $\approx 0.80$) and 93.58\% consensus, their SHAP explanations diverge markedly across model families. Gradient boosters maintain high stability ($\rho = 0.9601$, Top-5 Jaccard = 1.0000), while Random Forest diverges substantially (Top-5 Jaccard = 0.4286). This divergence alters downstream retention policies: three-model concordance is 74.0\%, with Random Forest favoring price discounts and gradient boosters favoring renewal reminders. Multi-model explanation audits are essential before operationalizing XAI retention systems.
+
+\section*{Acknowledgment}
+The authors thank their project guides, Prof. Ajaj Khan, Dr. Margi Chhabra, and Prof. Tithirupa Tapaswini, Department of Computer Science \& Engineering, Medi-Caps University, Indore, for their guidance and support.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,180 @@
+=== PAGE 1 ===
+Evaluating the Stability of SHAP Explanations 
+Across Machine Learning Models for Music-
+Streaming Customer Churn Prediction 
+A Synopsis 
+for 
+Major Project 
+BACHELOR OF TECHNOLOGY in COMPUTER SCIENCE & 
+ENGINEERING 
+BY 
+Ayushi Ralhan - EN23CS301251 
+Bhumi Wadhwani - EN23CS301265 
+ 
+Under the Guidance of 
+Prof. Ajaj Khan 
+ 
+ 
+Department of Computer Science & Engineering 
+Faculty of Engineering 
+MEDICAPS UNIVERSITY, INDORE- 453331 
+JULY - DECEMBER 2026 
+ 
+
+=== PAGE 2 ===
+1. Introduction : 
+Customer churn refers to the rate at which customers discontinue using a service or platform. In 
+subscription-based music streaming, predicting which customers are likely to leave helps companies 
+improve customer retention and plan their marketing efforts. 
+Machine learning models can predict churn from customer behavior data, but the best-performing models 
+are often difficult to interpret. Explainable AI (XAI) techniques such as SHAP (SHapley Additive 
+exPlanations) are therefore used to show which features influenced a model’s prediction. However, SHAP 
+explains the behavior of one specific trained model. Different models trained on the same data may give 
+different explanations for the same customers. 
+This project uses the KKBOX Churn Prediction dataset, a real -world music-streaming customer dataset 
+that contains customer information, subscription (transaction) behavior, listening behavior, and a churn 
+label (is_churn). Three tree-based machine learning models, Random Forest, XGBoost, and CatBoost, are 
+trained, and their SHAP explanations are compared. The main question of this project is not “Can churn 
+be predicted?” but “Are SHAP explanations of churn consistent acro ss different models, and can the 
+differences affect customer-retention recommendations?” 
+ 
+2. Literature Review : 
+Customer churn prediction and explainable AI have been studied in several domains, including music and 
+video streaming. 
+• Gregory [1] applied XGBoost to the KKBOX churn data in the WSDM Cup 2018 challenge, 
+ranked first among 575 teams, and showed the importance of building features that correctly 
+account for time periods. 
+• Joy et al. [2] proposed a hybrid deep learning and machine learning model for churn prediction in 
+streaming services and used SHAP and Explainable Boosting Machine to identify influential 
+features. 
+• Lundberg and Lee [3] introduced SHAP, which assigns each feature an importance value for a 
+particular prediction. Lundberg et al. [4] developed an exact and efficient SHAP method for tree-
+based models such as random forests and gradient boosted trees. 
+• Krishna et al. [5] showed that different post hoc explanation methods often disagree on the same 
+model prediction, and that practitioners often use ad hoc approaches to resolve such disagreements. 
+These studies show that machine learning and SHAP are useful for churn analysis, and that explanations 
+can disagree. In the studies reviewed so far, there appears to be limited systematic evaluation of whether 
+SHAP explanations remain consistent across dif ferent machine learning models for music -streaming 
+churn, and whether such variations affect customer-retention recommendations. The literature review will 
+be extended during the project to confirm this gap. 
+=== PAGE 3 ===
+3. Problem Definition : 
+Customer churn prediction models can identify customers who are likely to leave, but their SHAP -based 
+churn explanations may differ from one model to another. If the explanation depends on the model used, 
+retention decisions based on a single model’s explanation may not be reliable. 
+The problem addressed in this project is: 
+To evaluate the consistency of SHAP -based churn explanations across Random Forest, XGBoost, and 
+CatBoost models trained on the KKBOX music-streaming dataset, and to examine whether differences in 
+these explanations affect customer-retention recommendations. 
+4. Objectives : 
+The major objectives of the project are: 
+1. To prepare a customer -level dataset (one row per customer) from the KKBOX files using only 
+information available before the prediction cutoff, so that data leakage is avoided. 
+2. To train Random Forest, XGBoost, and CatBoost churn prediction models and evaluate them using 
+accuracy, precision, recall, F1-score, ROC-AUC, and PR-AUC. 
+3. To generate global and individual-customer SHAP explanations for each model. 
+4. To compare the consistency of SHAP -based churn explanations across the models using Jaccard 
+similarity of top-K features, Spearman rank correlation, and per-customer measures (SHAP vector 
+correlation, top-5 feature overlap, and contribution/sign agreement). 
+5. To define transparent rule -based retention recommendations from the SHAP explanations and 
+evaluate whether consistent explanations lead to consistent recommendations. 
+5. Methodology: 
+The methodology follows a structured data science cycle: 
+1. Data Collection 
+• KKBOX Churn Prediction dataset (WSDM Cup 2018 challenge, hosted on Kaggle) [6]. 
+• Files used: train (churn label), transactions, user logs, and members. Their columns, date 
+ranges, and label definition are verified before use. 
+• In this dataset, churn means that the customer did not start a new valid subscription within 30 
+days after the membership expiration date. 
+2. Data Preprocessing and Leakage Prevention 
+• Handling missing values and duplicate records. 
+• Fixing a prediction cutoff date and a fixed recent look-back window; only data before the cutoff 
+is used as input. 
+• Aggregating multiple transaction and listening-log rows into one row per customer. 
+• Checking the churn class distribution; class weights are preferred over oversampling methods 
+such as SMOTE. 
+=== PAGE 4 ===
+• Stratified train, validation, and test split (approximately 70/15/15); the test set is used only for 
+final evaluation. 
+3. Feature Engineering 
+• Listening behavior: total listening time, active days, unique songs, completion behavior. 
+• Subscription behavior: payment method, plan duration, plan price, amount paid, auto-renewal 
+status, cancellation behavior. 
+• Demographics: age, gender, city, registration channel. 
+• The final feature set is selected after inspecting the data. 
+4. Model Development 
+• Training Random Forest [7], XGBoost [8], and CatBoost [9]. 
+• Equivalent feature information is given to all models so that preprocessing does not create 
+artificial explanation differences. 
+• A small hyperparameter search (about 10 –20 trials per model) using only training and 
+validation data. 
+5. Model Evaluation 
+• Accuracy, precision, recall, F1-score, ROC-AUC, and PR-AUC. 
+• These metrics are used to confirm that the models work as churn predictors. Prediction 
+performance is not the main contribution. 
+6. SHAP Explanation 
+• Global explanations: features ranked by mean absolute SHAP value for each model. 
+• Individual explanations: about 100 customers selected to include model agreement and 
+disagreement, churn and non-churn, and correctly and incorrectly predicted cases. 
+7. Explanation Stability Analysis 
+• Global comparison: Jaccard similarity of top-K features and Spearman rank correlation for RF 
+vs XGBoost, RF vs CatBoost, and XGBoost vs CatBoost. 
+• Individual comparison: SHAP vector correlation, top-5 feature overlap, and contribution/sign 
+agreement. 
+• Prediction agreement (do models predict the same outcome?) is analysed separately from 
+explanation agreement (do models give similar reasons?). 
+8. Retention Recommendation Analysis 
+• A transparent rule -based mapping from important features to possible retention actions (for 
+example, low listening activity: engagement campaign; non-auto-renewal: renewal reminder). 
+• Comparing the recommendations obtained from the different models. 
+9. Result Interpretation and Documentation 
+• SHAP explains the behavior of a trained model; it does not prove that a feature causes churn. 
+• Fixed random seeds and documented steps so that the experiment can be repeated. 
+=== PAGE 5 ===
+6. Architecture: 
+The overall architecture of the proposed system is organized into four main stages: 
+1. data pipeline 
+2. machine learning pipeline 
+3. explanation pipeline 
+4. stability and recommendation analysis. 
+In the data pipeline, the KKBOX train, transactions, user logs, and members files are verified and cleaned. 
+Features are then created using only data before the prediction cutoff and aggregated into a customer-level 
+dataset. 
+In the machine learning pipeline, Random Forest, XGBoost, and CatBoost  models are trained and 
+evaluated on the same customer-level dataset using accuracy, precision, recall, F1-score, ROC-AUC, and 
+PR-AUC. 
+In the explanation pipeline, SHAP is applied to each trained model to obtain global feature rankings and 
+individual-customer explanations. 
+In the stability and recommendation analysis stage, the SHAP explanations of the three models are 
+compared using Jaccard similarity, Spearman rank correlation, and per -customer consistency measures. 
+Rule-based retention recommendations are then derived and compared across models to find which churn 
+factors are stable and which are model-dependent. 
+The project is implemented in Python using pandas, scikit-learn, XGBoost, CatBoost, SHAP, SciPy, and 
+Matplotlib. 
+ 
+Fig. 1: Proposed architecture for evaluating SHAP explanation stability in churn prediction. 
+
+=== PAGE 6 ===
+7. References: 
+[1] B. Gregory, “Predicting Customer Churn: Extreme Gradient Boosting with Temporal Data,” 
+arXiv:1802.03396, 2018 (WSDM Cup 2018). 
+[2] U. G. Joy, K. E. Hoque, M. N. Uddin, L. Chowdhury, and S.-B. Park, “A Big Data-Driven Hybrid 
+Model for Enhancing Streaming Service Customer Retention Through Churn Prediction Integrated 
+With Explainable AI,” IEEE Access, vol. 12, pp. 69130 –69150, 2024, do i: 
+10.1109/ACCESS.2024.3401247. 
+[3] S. M. Lundberg and S. -I. Lee, “A Unified Approach to Interpreting Model Predictions,” in 
+Advances in Neural Information Processing Systems 30 (NIPS 2017), 2017, pp. 4765–4774. 
+[4] S. M. Lundberg et al., “From local explanations to global understanding with explainable AI for 
+trees,” Nature Machine Intelligence, vol. 2, no. 1, pp. 56 –67, 2020, doi: 10.1038/s42256 -019-
+0138-9. 
+[5] S. Krishna, T. Han, A. Gu, S. Wu, S. Jabbari, and H. Lakkaraju , “The Disagreement Problem in 
+Explainable Machine Learning: A Practitioner’s Perspective,” Transactions on Machine Learning 
+Research, 2024. 
+[6] “WSDM - KKBox’s Churn Prediction Challenge,” Kaggle. [Online]. Available: 
+https://www.kaggle.com/c/kkbox-churn-prediction-challenge 
+[7] L. Breiman, “Random Forests,” Machine Learning, vol. 45, no. 1, pp. 5–32, 2001. 
+[8] T. Chen and C. Guestrin, “XGBoost : A Scalable Tree Boosting System,” in Proc. 22nd ACM 
+SIGKDD Int. Conf. Knowledge Discovery and Data Mining, 2016, pp. 785–794. 
+[9] L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush, and A. Gulin, “CatBoost: unbiased 
+boosting with categorical features,” in Advances in Neural Information Processing Systems 31 
+(NeurIPS 2018), 2018, pp. 6638–6648. 
